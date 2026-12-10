@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aplikasi Gudang</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{--p:#0d9488;--p2:#0f766e;--bg:#f1f5f9;--t:#0f172a;--m:#64748b;--g:#e2e8f0;--bhy:#dc2626;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t);font-size:15px}
+[hidden]{display:none!important}
+h2,h3{margin:0}
+button,input,select,textarea{font:inherit}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--g);border-radius:10px;background:#fff;margin-top:4px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:transparent}
+label{display:block;font-size:13px;color:var(--m);margin-bottom:12px}
+.btn{background:var(--p);color:#fff;border:0;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--p2)}
+.btn.abu{background:#e2e8f0;color:var(--t)}
+.btn.merah{background:#fee2e2;color:var(--bhy)}
+.btn.kecil{padding:6px 10px;font-size:13px}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#0d9488,#164e63)}
+.login .box{width:100%;max-width:380px;text-align:center}
+.logo{width:64px;height:64px;border-radius:16px;object-fit:cover;background:#ccfbf1;display:inline-flex;align-items:center;justify-content:center;font-size:30px}
+.box{background:#fff;border-radius:var(--r);padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+#app{display:flex}
+.menu{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--g);z-index:5}
+.menu .merk{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font-weight:700}
+.menu .merk .logo{width:38px;height:38px;font-size:18px;border-radius:10px}
+.menu button{display:flex;align-items:center;gap:10px;padding:11px 12px;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--m);font-weight:600;text-align:left;position:relative}
+.menu button.aktif{background:#ccfbf1;color:var(--p2)}
+.menu .lencana{margin-left:auto;background:var(--bhy);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px}
+main{margin-left:220px;flex:1;padding:22px;max-width:1100px;min-width:0}
+.judul{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap}
+.kartu-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:#fff;border-radius:var(--r);padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.stat small{color:var(--m)}
+.stat b{display:block;font-size:24px;margin-top:2px}
+.grid2{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.cv{position:relative;height:260px;margin-top:10px}
+.awas{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px 14px;border-radius:var(--r);margin-bottom:14px;line-height:1.5}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--m);text-transform:uppercase;padding:8px;border-bottom:1px solid var(--g)}
+td{padding:10px 8px;border-bottom:1px solid #f1f5f9}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#e0f2fe;color:#0369a1}
+.tag.m{background:#dcfce7;color:#166534}.tag.k{background:#ffedd5;color:#9a3412}.tag.b{background:#fee2e2;color:#991b1b}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bar>*{flex:1;min-width:130px;margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;padding:5px 10px;border-radius:99px;margin:3px;font-size:14px}
+.chip b{cursor:pointer;color:var(--bhy)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dialog{border:0;border-radius:var(--r);padding:20px;width:min(92vw,420px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(15,23,42,.5)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:99px;z-index:20;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.tampil{opacity:1}#toast.err{background:var(--bhy)}
+.cetak-kop{display:none}
+@media(max-width:800px){
+  .menu{top:auto;width:100%;flex-direction:row;padding:6px;border-right:0;border-top:1px solid var(--g);justify-content:space-around}
+  .menu .merk{display:none}
+  .menu button{flex-direction:column;gap:2px;font-size:11px;padding:6px 4px;align-items:center;flex:1}
+  .menu .lencana{position:absolute;top:0;right:8px;margin:0}
+  main{margin-left:0;padding:14px 12px 90px}
+  .grid2,.row2{grid-template-columns:1fr}
+  table.resp thead{display:none}
+  table.resp tr{display:block;background:#fff;border:1px solid var(--g);border-radius:12px;margin-bottom:10px;padding:6px 10px}
+  table.resp td{display:flex;justify-content:space-between;gap:10px;border:0;padding:5px 0;text-align:right}
+  table.resp td::before{content:attr(data-l);color:var(--m);text-align:left}
+}
+@media print{
+  .menu,.noprint,#toast{display:none!important}
+  main{margin:0;padding:0}body{background:#fff}
+  .box{box-shadow:none;padding:0}.cetak-kop{display:block;margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+
+<div id="login" class="login" hidden>
+  <form class="box" onsubmit="masuk(event)">
+    <div id="lgLogo" class="logo">📦</div>
+    <h2 id="lgNama" style="margin:10px 0 4px">Gudang</h2>
+    <p style="color:var(--m);margin:0 0 16px">Masuk sebagai admin</p>
+    <label style="text-align:left">Password<input id="pw" type="password" required autocomplete="current-password"></label>
+    <button class="btn" style="width:100%">Masuk</button>
+    <p><a href="#" onclick="lupa();return false" style="color:var(--p2);font-size:14px">Lupa password?</a></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <nav class="menu" id="menu"></nav>
+  <main id="isi"></main>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+// ganti dengan URL Web App dari Apps Script (yang berakhiran /exec)
+const API_URL = 'GANTI_DENGAN_URL_WEB_APP_KAMU';
+
+let token = localStorage.getItem('gudang_token') || '';
+let D = { barang: [], kategori: [], satuan: [], transaksi: [], profil: {} };
+let hal = 'beranda';
+let charts = [];
+let L = { p: 'harian', v: '' };
+let logoBaru = '';
+
+const $ = s => document.querySelector(s);
+const angka = n => Number(n || 0).toLocaleString('id-ID');
+const iso = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const hariIni = () => iso(new Date());
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const opsi = (arr, pilih) => arr.map(x => `<option ${x === pilih ? 'selected' : ''}>${esc(x)}</option>`).join('');
+const menipis = () => D.barang.filter(b => b.stok <= b.minimum);
+
+function toast(teks, err) {
+  const t = $('#toast');
+  t.textContent = teks;
+  t.className = 'tampil' + (err ? ' err' : '');
+  clearTimeout(toast.w);
+  toast.w = setTimeout(() => (t.className = ''), 2800);
+}
+
+async function api(aksi, data = {}) {
+  const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: aksi, token, ...data }) });
+  const j = await res.json();
+  if (j.error === 'sesi') { keluar(); throw new Error('Sesi habis, silakan masuk lagi'); }
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+
+// bungkus aksi supaya error otomatis tampil sebagai toast
+async function coba(fn, pesanOk) {
+  try { await fn(); if (pesanOk) toast(pesanOk); }
+  catch (e) { toast(e.message, true); }
+}
+
+// ---------- login ----------
+function brandLogin(p) {
+  $('#lgNama').textContent = p.nama || 'Gudang';
+  if (p.logo) $('#lgLogo').innerHTML = `<img src="${p.logo}" class="logo">`;
+}
+
+async function masuk(e) {
+  e.preventDefault();
+  coba(async () => {
+    const j = await api('login', { password: $('#pw').value });
+    token = j.token;
+    localStorage.setItem('gudang_token', token);
+    $('#pw').value = '';
+    await mulai();
+  });
+}
+
+async function mulai() {
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  await muat();
+}
+
+function keluar() {
+  token = '';
+  localStorage.removeItem('gudang_token');
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+}
+
+function lupa() {
+  coba(async () => {
+    const { pertanyaan } = await api('pertanyaan');
+    if (!pertanyaan) throw new Error('Pertanyaan keamanan belum dibuat. Hubungi pemilik sheet untuk reset manual.');
+    dialog('Lupa password', `
+      <p style="margin-top:0"><b>${esc(pertanyaan)}</b></p>
+      <label>Jawaban<input name="jawaban" required></label>
+      <label>Password baru (min. 6 karakter)<input name="baru" type="password" minlength="6" required></label>`,
+      async f => { await api('reset', f); }, 'Password diganti, silakan masuk');
+  });
+}
+
+// ---------- dialog ----------
+function dialog(judul, isi, aksi, pesanOk) {
+  const d = $('#dlg');
+  d.innerHTML = `<form><h3 style="margin-bottom:14px">${judul}</h3>${isi}
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn abu" onclick="$('#dlg').close()">Batal</button><button class="btn">Simpan</button></div></form>`;
+  d.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    coba(async () => { await aksi(Object.fromEntries(new FormData(e.target))); d.close(); }, pesanOk);
+  };
+  d.showModal();
+}
+
+// ---------- data & render ----------
+async function muat() {
+  D = await api('semua');
+  if (!L.v) L.v = hariIni();
+  render();
+}
+
+const menu = [['beranda', '🏠', 'Beranda'], ['barang', '📦', 'Barang'], ['transaksi', '🔄', 'Transaksi'], ['laporan', '📊', 'Laporan'], ['master', '🏷️', 'Master'], ['profil', '⚙️', 'Profil']];
+
+function render() {
+  const p = D.profil;
+  const logo = p.logo ? `<img class="logo" src="${p.logo}">` : '<div class="logo">📦</div>';
+  const n = menipis().length;
+  $('#menu').innerHTML = `<div class="merk">${logo}<span>${esc(p.nama)}</span></div>` +
+    menu.map(m => `<button class="${hal === m[0] ? 'aktif' : ''}" onclick="pindah('${m[0]}')">${m[1]}<span>${m[2]}</span>${m[0] === 'barang' && n ? `<i class="lencana">${n}</i>` : ''}</button>`).join('') +
+    `<button onclick="keluar()" style="margin-top:auto" class="noprint">🚪<span>Keluar</span></button>`;
+  charts.forEach(c => c.destroy());
+  charts = [];
+  $('#isi').innerHTML = { beranda, barang, transaksi, laporan, master, profil }[hal]();
+  if (hal === 'beranda') gambar();
+  if (hal === 'barang') isiDaftar();
+}
+
+function pindah(h) { hal = h; render(); scrollTo(0, 0); }
+
+// ---------- beranda ----------
+function stat(ikon, label, nilai) {
+  return `<div class="stat"><small>${ikon} ${label}</small><b>${nilai}</b></div>`;
+}
+
+function beranda() {
+  const bln = hariIni().slice(0, 7);
+  const tb = D.transaksi.filter(t => String(t.tanggal).startsWith(bln));
+  const jum = j => tb.filter(t => t.jenis === j).reduce((a, t) => a + t.jumlah, 0);
+  const tipis = menipis();
+  return `<div class="judul"><h2>Beranda</h2><small style="color:var(--m)">${esc(D.profil.alamat)}</small></div>
+  <div class="kartu-row">
+    ${stat('📦', 'Jenis barang', angka(D.barang.length))}
+    ${stat('⚠️', 'Stok menipis', angka(tipis.length))}
+    ${stat('⬇️', 'Masuk bulan ini', angka(jum('masuk')))}
+    ${stat('⬆️', 'Keluar bulan ini', angka(jum('keluar')))}
+  </div>
+  ${tipis.length ? `<div class="awas">⚠️ <b>${tipis.length} barang</b> hampir habis: ${tipis.map(b => `${esc(b.nama)} (sisa ${angka(b.stok)} ${esc(b.satuan)})`).join(', ')}</div>` : ''}
+  <div class="grid2">
+    <div class="box"><h3>Stok terendah</h3><div class="cv"><canvas id="c1"></canvas></div></div>
+    <div class="box"><h3>Barang per kategori</h3><div class="cv"><canvas id="c2"></canvas></div></div>
+  </div>`;
+}
+
+function gambar() {
+  if (!D.barang.length || typeof Chart === 'undefined') return;
+  const urut = [...D.barang].sort((a, b) => a.stok - b.stok).slice(0, 10);
+  charts.push(new Chart($('#c1'), {
+    type: 'bar',
+    data: {
+      labels: urut.map(b => b.nama),
+      datasets: [
+        { label: 'Stok', data: urut.map(b => b.stok), backgroundColor: urut.map(b => (b.stok <= b.minimum ? '#ef4444' : '#14b8a6')), borderRadius: 6 },
+        { label: 'Batas minimum', data: urut.map(b => b.minimum), type: 'line', borderColor: '#f59e0b', pointRadius: 3, borderDash: [5, 4] }
+      ]
+    },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  }));
+  const kat = {};
+  D.barang.forEach(b => (kat[b.kategori] = (kat[b.kategori] || 0) + 1));
+  charts.push(new Chart($('#c2'), {
+    type: 'doughnut',
+    data: { labels: Object.keys(kat), datasets: [{ data: Object.values(kat), backgroundColor: ['#14b8a6', '#6366f1', '#f59e0b', '#ec4899', '#0ea5e9', '#84cc16', '#f97316'] }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+  }));
+}
+
+// ---------- barang ----------
+function barang() {
+  return `<div class="judul"><h2>Barang</h2><button class="btn" onclick="formBarang()">+ Tambah</button></div>
+  <div class="bar">
+    <input id="cari" placeholder="🔍 Cari barang..." oninput="isiDaftar()">
+    <select id="fkat" onchange="isiDaftar()"><option value="">Semua kategori</option>${opsi(D.kategori)}</select>
+  </div>
+  <div class="box" id="daftar"></div>`;
+}
+
+function isiDaftar() {
+  const q = ($('#cari').value || '').toLowerCase();
+  const k = $('#fkat').value;
+  const data = D.barang.filter(b => b.nama.toLowerCase().includes(q) && (!k || b.kategori === k));
+  $('#daftar').innerHTML = !data.length ? '<p style="color:var(--m);text-align:center">Belum ada barang.</p>' :
+    `<table class="resp"><thead><tr><th>Nama</th><th>Kategori</th><th>Stok</th><th>Minimum</th><th></th></tr></thead><tbody>` +
+    data.map(b => `<tr>
+      <td data-l="Nama"><b>${esc(b.nama)}</b></td>
+      <td data-l="Kategori"><span class="tag">${esc(b.kategori)}</span></td>
+      <td data-l="Stok">${angka(b.stok)} ${esc(b.satuan)} ${b.stok <= b.minimum ? '<span class="tag b">menipis</span>' : ''}</td>
+      <td data-l="Minimum">${angka(b.minimum)} ${esc(b.satuan)}</td>
+      <td data-l="Aksi"><button class="btn abu kecil" onclick="formBarang('${b.id}')">Edit</button> <button class="btn merah kecil" onclick="hapusBarang('${b.id}')">Hapus</button></td>
+    </tr>`).join('') + '</tbody></table>';
+}
+
+function formBarang(id) {
+  if (!D.kategori.length || !D.satuan.length) return toast('Isi dulu kategori dan satuan di menu Master', true);
+  const b = D.barang.find(x => x.id === id) || {};
+  dialog(id ? 'Edit barang' : 'Tambah barang', `
+    <label>Nama barang<input name="nama" required value="${esc(b.nama)}"></label>
+    <div class="row2">
+      <label>Kategori<select name="kategori">${opsi(D.kategori, b.kategori)}</select></label>
+      <label>Satuan<select name="satuan">${opsi(D.satuan, b.satuan)}</select></label>
+    </div>
+    ${id ? '' : '<label>Stok awal<input name="stok" type="number" min="0" step="any" value="0"></label>'}
+    <label>Ingatkan jika stok &le;<input name="minimum" type="number" min="0" step="any" value="${b.minimum ?? 5}"></label>`,
+    async f => { await api('simpanBarang', { barang: { ...f, id } }); await muat(); }, 'Barang disimpan');
+}
+
+function hapusBarang(id) {
+  if (!confirm('Hapus barang ini? Riwayat transaksinya tetap tersimpan.')) return;
+  coba(async () => { await api('hapusBarang', { id }); await muat(); }, 'Barang dihapus');
+}
+
+// ---------- transaksi ----------
+function transaksi() {
+  const riwayat = [...D.transaksi].reverse().slice(0, 50);
+  return `<div class="judul"><h2>Barang masuk &amp; keluar</h2></div>
+  <form class="box" onsubmit="kirimTrx(event)" style="margin-bottom:14px">
+    <div class="row2">
+      <label>Jenis<select name="jenis"><option value="masuk">⬇️ Barang masuk</option><option value="keluar">⬆️ Barang keluar</option></select></label>
+      <label>Tanggal<input name="tanggal" type="date" required value="${hariIni()}"></label>
+    </div>
+    <label>Barang<select name="barangId" required>${D.barang.map(b => `<option value="${b.id}">${esc(b.nama)} (stok ${angka(b.stok)} ${esc(b.satuan)})</option>`).join('')}</select></label>
+    <div class="row2">
+      <label>Jumlah<input name="jumlah" type="number" min="0.01" step="any" required></label>
+      <label>Catatan<input name="catatan" placeholder="opsional"></label>
+    </div>
+    <button class="btn">Simpan transaksi</button>
+  </form>
+  <div class="box"><h3 style="margin-bottom:8px">Riwayat terakhir</h3>
+  ${!riwayat.length ? '<p style="color:var(--m)">Belum ada transaksi.</p>' : `<table class="resp"><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Catatan</th></tr></thead><tbody>` +
+    riwayat.map(t => `<tr><td data-l="Tanggal">${esc(t.tanggal)}</td><td data-l="Barang">${esc(t.namaBarang)}</td>
+      <td data-l="Jenis"><span class="tag ${t.jenis === 'masuk' ? 'm' : 'k'}">${t.jenis}</span></td>
+      <td data-l="Jumlah">${angka(t.jumlah)} ${esc(t.satuan)}</td><td data-l="Catatan">${esc(t.catatan) || '-'}</td></tr>`).join('') + '</tbody></table>'}</div>`;
+}
+
+function kirimTrx(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  coba(async () => { await api('transaksi', f); await muat(); }, 'Transaksi tersimpan');
+}
+
+// ---------- laporan ----------
+function rentang(p, v) {
+  if (p === 'harian') return [v, v];
+  if (p === 'bulanan') return [v + '-01', v + '-31'];
+  if (p === 'tahunan') return [v + '-01-01', v + '-12-31'];
+  const d = new Date(v + 'T00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // mundur ke hari Senin
+  const awal = iso(d);
+  d.setDate(d.getDate() + 6);
+  return [awal, iso(d)];
+}
+
+function dataLaporan() {
+  const [a, b] = rentang(L.p, L.v);
+  const per = {};
+  D.transaksi.filter(t => t.tanggal >= a && t.tanggal <= b).forEach(t => {
+    const r = (per[t.barangId] = per[t.barangId] || { nama: t.namaBarang, satuan: t.satuan, masuk: 0, keluar: 0 });
+    r[t.jenis] += t.jumlah;
+  });
+  return { a, b, baris: Object.values(per) };
+}
+
+function gantiPeriode(p) {
+  L.p = p;
+  const s = hariIni();
+  L.v = p === 'bulanan' ? s.slice(0, 7) : p === 'tahunan' ? s.slice(0, 4) : s;
+  render();
+}
+
+function laporan() {
+  const { a, b, baris } = dataLaporan();
+  const tipe = { harian: 'date', mingguan: 'date', bulanan: 'month', tahunan: 'number' }[L.p];
+  const tm = baris.reduce((x, r) => x + r.masuk, 0), tk = baris.reduce((x, r) => x + r.keluar, 0);
+  return `<div class="judul noprint"><h2>Laporan</h2>
+    <div><button class="btn abu" onclick="unduhCsv()">⬇ CSV</button> <button class="btn abu" onclick="print()">🖨 Cetak</button> <button class="btn" onclick="unduhPdf()">📄 Unduh PDF</button></div></div>
+  <div class="bar noprint">
+    <select onchange="gantiPeriode(this.value)">${['harian', 'mingguan', 'bulanan', 'tahunan'].map(x => `<option ${x === L.p ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <input type="${tipe}" value="${L.v}" ${tipe === 'number' ? 'min="2000" max="2100"' : ''} onchange="L.v=this.value;render()">
+  </div>
+  <div class="box">
+    <div class="cetak-kop"><h2>${esc(D.profil.nama)}</h2><div>${esc(D.profil.alamat)}</div></div>
+    <h3>Laporan ${L.p}</h3><p style="color:var(--m);margin:2px 0 12px">${a === b ? a : a + ' s/d ' + b}</p>
+    ${!baris.length ? '<p style="color:var(--m)">Tidak ada transaksi pada periode ini.</p>' : `<table class="resp"><thead><tr><th>Barang</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>` +
+      baris.map(r => `<tr><td data-l="Barang">${esc(r.nama)}</td><td data-l="Masuk">${angka(r.masuk)} ${esc(r.satuan)}</td><td data-l="Keluar">${angka(r.keluar)} ${esc(r.satuan)}</td></tr>`).join('') +
+      `</tbody></table><p><b>${baris.length}</b> jenis barang bergerak &middot; total masuk <b>${angka(tm)}</b> &middot; total keluar <b>${angka(tk)}</b></p>`}
+  </div>`;
+}
+
+function unduhCsv() {
+  const { a, b, baris } = dataLaporan();
+  const csv = ['Barang,Satuan,Masuk,Keluar', ...baris.map(r => `"${r.nama}",${r.satuan},${r.masuk},${r.keluar}`)].join('\n');
+  const l = document.createElement('a');
+  l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  l.download = `laporan-${L.p}-${a}_${b}.csv`;
+  l.click();
+}
+
+// ambil ukuran asli logo supaya tidak gepeng di PDF
+function mukaLogo(src) {
+  return new Promise(ok => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = src;
+  });
+}
+
+async function unduhPdf() {
+  if (!window.jspdf) return toast('Library PDF belum termuat, coba lagi sebentar', true);
+  const { a, b, baris } = dataLaporan();
+  const p = D.profil;
+  const doc = new jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const lebar = doc.internal.pageSize.getWidth();
+
+  // kop surat: logo di kiri, nama + alamat di sebelahnya
+  let x = 14;
+  if (p.logo) {
+    const im = await mukaLogo(p.logo);
+    if (im) {
+      const s = Math.min(24 / im.width, 24 / im.height);
+      doc.addImage(p.logo, 'JPEG', 14, 12, im.width * s, im.height * s);
+      x = 14 + im.width * s + 6;
+    }
+  }
+  doc.setFont('helvetica', 'bold').setFontSize(16);
+  doc.text(p.nama || 'Gudang', x, 19);
+  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(100);
+  doc.text(doc.splitTextToSize(p.alamat || '', lebar - x - 14), x, 25);
+  doc.setDrawColor(13, 148, 136).setLineWidth(0.7).line(14, 40, lebar - 14, 40);
+
+  // judul laporan
+  doc.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(13);
+  doc.text('Laporan ' + L.p.charAt(0).toUpperCase() + L.p.slice(1), 14, 49);
+  doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(100);
+  doc.text('Periode: ' + (a === b ? a : a + ' s/d ' + b), 14, 55);
+
+  const tm = baris.reduce((s, r) => s + r.masuk, 0);
+  const tk = baris.reduce((s, r) => s + r.keluar, 0);
+  doc.autoTable({
+    startY: 60,
+    head: [['No', 'Barang', 'Masuk', 'Keluar']],
+    body: baris.length
+      ? baris.map((r, i) => [i + 1, r.nama, angka(r.masuk) + ' ' + r.satuan, angka(r.keluar) + ' ' + r.satuan])
+      : [[{ content: 'Tidak ada transaksi pada periode ini', colSpan: 4, styles: { halign: 'center' } }]],
+    foot: baris.length ? [['', 'Total (jumlah campur satuan)', angka(tm), angka(tk)]] : undefined,
+    headStyles: { fillColor: [13, 148, 136] },
+    footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
+    columnStyles: { 0: { cellWidth: 12 } },
+    styles: { fontSize: 10 }
+  });
+
+  doc.setFontSize(8).setTextColor(130);
+  doc.text('Dicetak pada ' + new Date().toLocaleString('id-ID'), 14, doc.internal.pageSize.getHeight() - 10);
+  doc.save(`laporan-${L.p}-${a}${a === b ? '' : '_' + b}.pdf`);
+}
+
+// ---------- master (kategori & satuan) ----------
+function kotakMaster(judul, tabel, arr) {
+  return `<div class="box"><h3>${judul}</h3>
+    <form onsubmit="tambahMaster(event,'${tabel}')" style="display:flex;gap:8px;margin:10px 0"><input name="nama" placeholder="Tambah baru..." required style="margin:0"><button class="btn">+</button></form>
+    ${arr.map(x => `<span class="chip">${esc(x)} <b onclick="hapusMaster('${tabel}','${esc(x).replace(/'/g, '')}')">×</b></span>`).join('') || '<small style="color:var(--m)">Kosong</small>'}</div>`;
+}
+
+function master() {
+  return `<div class="judul"><h2>Kategori &amp; Satuan</h2></div>
+  <div class="row2">${kotakMaster('Kategori barang', 'Kategori', D.kategori)}${kotakMaster('Satuan (cm, roll, pak, dll)', 'Satuan', D.satuan)}</div>`;
+}
+
+function tambahMaster(e, tabel) {
+  e.preventDefault();
+  const nama = e.target.nama.value;
+  coba(async () => { await api('tambahMaster', { tabel, nama }); await muat(); });
+}
+
+function hapusMaster(tabel, nama) {
+  if (!confirm(`Hapus "${nama}"? Barang yang sudah memakainya tidak berubah.`)) return;
+  coba(async () => { await api('hapusMaster', { tabel, nama }); await muat(); });
+}
+
+// ---------- profil ----------
+function profil() {
+  const p = D.profil;
+  return `<div class="judul"><h2>Profil</h2></div>
+  <form class="box" onsubmit="simpanProfil(event)" style="margin-bottom:14px">
+    <h3 style="margin-bottom:12px">Data perusahaan</h3>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">
+      <span id="pvLogo">${p.logo ? `<img class="logo" src="${p.logo}">` : '<div class="logo">📦</div>'}</span>
+      <label style="margin:0;flex:1">Logo<input type="file" accept="image/*" onchange="pilihLogo(this)"></label>
+    </div>
+    <label>Nama perusahaan<input name="nama" required value="${esc(p.nama)}"></label>
+    <label>Alamat<textarea name="alamat" rows="2">${esc(p.alamat)}</textarea></label>
+    <button class="btn">Simpan profil</button>
+  </form>
+  <div class="row2">
+    <form class="box" onsubmit="ubahPw(event)">
+      <h3 style="margin-bottom:12px">Ubah password admin</h3>
+      <label>Password lama<input name="lama" type="password" required></label>
+      <label>Password baru (min. 6 karakter)<input name="baru" type="password" minlength="6" required></label>
+      <button class="btn">Ubah password</button>
+    </form>
+    <form class="box" onsubmit="simpanTanya(event)">
+      <h3 style="margin-bottom:4px">Pertanyaan keamanan</h3>
+      <small style="color:var(--m)">Dipakai kalau lupa password.${p.pertanyaan ? ' Saat ini sudah diatur.' : ''}</small>
+      <label style="margin-top:10px">Pertanyaan<input name="pertanyaan" required value="${esc(p.pertanyaan)}" placeholder="mis. Nama hewan peliharaan pertama?"></label>
+      <label>Jawaban<input name="jawaban" required></label>
+      <label>Password admin saat ini<input name="password" type="password" required></label>
+      <button class="btn">Simpan</button>
+    </form>
+  </div>`;
+}
+
+// kecilkan logo dulu supaya muat di satu sel Google Sheet
+function pilihLogo(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 200 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = im.width * s; c.height = im.height * s;
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(im, 0, 0, c.width, c.height);
+      logoBaru = c.toDataURL('image/jpeg', 0.8);
+      $('#pvLogo').innerHTML = `<img class="logo" src="${logoBaru}">`;
+    };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+function simpanProfil(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  delete f.undefined;
+  coba(async () => { await api('simpanProfil', { nama: f.nama, alamat: f.alamat, logo: logoBaru }); logoBaru = ''; await muat(); }, 'Profil disimpan');
+}
+
+function ubahPw(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  coba(async () => { await api('ubahPassword', f); e.target.reset(); }, 'Password diubah');
+}
+
+function simpanTanya(e) {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  coba(async () => { await api('simpanPertanyaan', f); e.target.reset(); await muat(); }, 'Pertanyaan keamanan disimpan');
+}
+
+// ---------- mulai ----------
+(async function init() {
+  if (API_URL.startsWith('GANTI')) { $('#login').hidden = false; return toast('Isi API_URL di index.html dulu', true); }
+  try { brandLogin((await api('profilPublik')).profil); } catch (e) { /* abaikan, login tetap tampil */ }
+  if (token) { try { await mulai(); return; } catch (e) { /* token kadaluarsa */ } }
+  $('#login').hidden = false;
+})();
+</script>
+</body>
+</html>
