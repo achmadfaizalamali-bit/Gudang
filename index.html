@@ -201,7 +201,7 @@ function dialog(judul, isi, aksi, pesanOk) {
 // ---------- data & render ----------
 async function muat() {
   D = await api('semua');
-  if (!L.v) L.v = hariIni();
+  if (!L.v) L.v = L.a = L.b = hariIni();
   render();
 }
 
@@ -369,6 +369,7 @@ function kirimTrx(e) {
 
 // ---------- laporan ----------
 function rentang(p, v) {
+  if (p === 'kustom') return L.a <= L.b ? [L.a, L.b] : [L.b, L.a]; // kalau terbalik, ditukar otomatis
   if (p === 'harian') return [v, v];
   if (p === 'bulanan') return [v + '-01', v + '-31'];
   if (p === 'tahunan') return [v + '-01-01', v + '-12-31'];
@@ -382,12 +383,21 @@ function rentang(p, v) {
 function dataLaporan() {
   const [a, b] = rentang(L.p, L.v);
   const per = {};
-  D.transaksi.filter(t => t.tanggal >= a && t.tanggal <= b).forEach(t => {
-    const r = (per[t.barangId] = per[t.barangId] || { nama: t.namaBarang, satuan: t.satuan, masuk: 0, keluar: 0 });
-    r[t.jenis] += t.jumlah;
+  D.barang.forEach(x => (per[x.id] = { nama: x.nama, satuan: x.satuan, masuk: 0, keluar: 0, sisa: x.stok }));
+  D.transaksi.forEach(t => {
+    // barang yang sudah dihapus tetap muncul kalau punya transaksi di periode ini (sisa tidak diketahui)
+    const r = per[t.barangId] || (per[t.barangId] = { nama: t.namaBarang, satuan: t.satuan, masuk: 0, keluar: 0, sisa: null });
+    if (t.tanggal >= a && t.tanggal <= b) r[t.jenis] += t.jumlah;
+    // sisa dihitung pada akhir periode: transaksi sesudahnya dibatalkan dari stok sekarang
+    if (t.tanggal > b && r.sisa !== null) r.sisa -= (t.jenis === 'masuk' ? 1 : -1) * t.jumlah;
   });
-  return { a, b, baris: Object.values(per) };
+  const baris = Object.values(per).filter(r => r.sisa !== null || r.masuk || r.keluar);
+  baris.sort((x, y) => x.nama.localeCompare(y.nama));
+  return { a, b, baris };
 }
+
+const namaPeriode = () => (L.p === 'kustom' ? 'rentang tanggal' : L.p);
+const teksSisa = r => (r.sisa === null ? '-' : angka(r.sisa) + ' ' + r.satuan);
 
 function gantiPeriode(p) {
   L.p = p;
@@ -403,21 +413,24 @@ function laporan() {
   return `<div class="judul noprint"><h2>Laporan</h2>
     <div><button class="btn abu" onclick="unduhCsv()">⬇ CSV</button> <button class="btn abu" onclick="print()">🖨 Cetak</button> <button class="btn" onclick="unduhPdf()">📄 Unduh PDF</button></div></div>
   <div class="bar noprint">
-    <select onchange="gantiPeriode(this.value)">${['harian', 'mingguan', 'bulanan', 'tahunan'].map(x => `<option ${x === L.p ? 'selected' : ''}>${x}</option>`).join('')}</select>
-    <input type="${tipe}" value="${L.v}" ${tipe === 'number' ? 'min="2000" max="2100"' : ''} onchange="L.v=this.value;render()">
+    <select onchange="gantiPeriode(this.value)">${['harian', 'mingguan', 'bulanan', 'tahunan', 'kustom'].map(x => `<option value="${x}" ${x === L.p ? 'selected' : ''}>${x === 'kustom' ? 'rentang tanggal' : x}</option>`).join('')}</select>
+    ${L.p === 'kustom'
+      ? `<label>Dari tanggal<input type="date" value="${L.a}" onchange="L.a=this.value;render()"></label>
+         <label>Sampai tanggal<input type="date" value="${L.b}" onchange="L.b=this.value;render()"></label>`
+      : `<input type="${tipe}" value="${L.v}" ${tipe === 'number' ? 'min="2000" max="2100"' : ''} onchange="L.v=this.value;render()">`}
   </div>
   <div class="box">
     <div class="cetak-kop"><h2>${esc(D.profil.nama)}</h2><div>${esc(D.profil.alamat)}</div></div>
-    <h3>Laporan ${L.p}</h3><p style="color:var(--m);margin:2px 0 12px">${a === b ? a : a + ' s/d ' + b}</p>
-    ${!baris.length ? '<p style="color:var(--m)">Tidak ada transaksi pada periode ini.</p>' : `<table class="resp"><thead><tr><th>Barang</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>` +
-      baris.map(r => `<tr><td data-l="Barang">${esc(r.nama)}</td><td data-l="Masuk">${angka(r.masuk)} ${esc(r.satuan)}</td><td data-l="Keluar">${angka(r.keluar)} ${esc(r.satuan)}</td></tr>`).join('') +
-      `</tbody></table><p><b>${baris.length}</b> jenis barang bergerak &middot; total masuk <b>${angka(tm)}</b> &middot; total keluar <b>${angka(tk)}</b></p>`}
+    <h3>Laporan ${namaPeriode()}</h3><p style="color:var(--m);margin:2px 0 12px">${a === b ? a : a + ' s/d ' + b}</p>
+    ${!baris.length ? '<p style="color:var(--m)">Belum ada barang.</p>' : `<table class="resp"><thead><tr><th>Barang</th><th>Masuk</th><th>Keluar</th><th>Sisa</th></tr></thead><tbody>` +
+      baris.map(r => `<tr><td data-l="Barang">${esc(r.nama)}</td><td data-l="Masuk">${angka(r.masuk)} ${esc(r.satuan)}</td><td data-l="Keluar">${angka(r.keluar)} ${esc(r.satuan)}</td><td data-l="Sisa"><b>${teksSisa(r)}</b></td></tr>`).join('') +
+      `</tbody></table><p><b>${baris.length}</b> jenis barang &middot; total masuk <b>${angka(tm)}</b> &middot; total keluar <b>${angka(tk)}</b><br><small style="color:var(--m)">Sisa = stok pada akhir periode.</small></p>`}
   </div>`;
 }
 
 function unduhCsv() {
   const { a, b, baris } = dataLaporan();
-  const csv = ['Barang,Satuan,Masuk,Keluar', ...baris.map(r => `"${r.nama}",${r.satuan},${r.masuk},${r.keluar}`)].join('\n');
+  const csv = ['Barang,Satuan,Masuk,Keluar,Sisa', ...baris.map(r => `"${r.nama}",${r.satuan},${r.masuk},${r.keluar},${r.sisa === null ? '' : r.sisa}`)].join('\n');
   const l = document.createElement('a');
   l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   l.download = `laporan-${L.p}-${a}_${b}.csv`;
@@ -459,7 +472,8 @@ async function unduhPdf() {
 
   // judul laporan
   doc.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(13);
-  doc.text('Laporan ' + L.p.charAt(0).toUpperCase() + L.p.slice(1), 14, 49);
+  const nama = namaPeriode();
+  doc.text('Laporan ' + nama.charAt(0).toUpperCase() + nama.slice(1), 14, 49);
   doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(100);
   doc.text('Periode: ' + (a === b ? a : a + ' s/d ' + b), 14, 55);
 
@@ -467,11 +481,11 @@ async function unduhPdf() {
   const tk = baris.reduce((s, r) => s + r.keluar, 0);
   doc.autoTable({
     startY: 60,
-    head: [['No', 'Barang', 'Masuk', 'Keluar']],
+    head: [['No', 'Barang', 'Masuk', 'Keluar', 'Sisa']],
     body: baris.length
-      ? baris.map((r, i) => [i + 1, r.nama, angka(r.masuk) + ' ' + r.satuan, angka(r.keluar) + ' ' + r.satuan])
-      : [[{ content: 'Tidak ada transaksi pada periode ini', colSpan: 4, styles: { halign: 'center' } }]],
-    foot: baris.length ? [['', 'Total (jumlah campur satuan)', angka(tm), angka(tk)]] : undefined,
+      ? baris.map((r, i) => [i + 1, r.nama, angka(r.masuk) + ' ' + r.satuan, angka(r.keluar) + ' ' + r.satuan, teksSisa(r)])
+      : [[{ content: 'Belum ada barang', colSpan: 5, styles: { halign: 'center' } }]],
+    foot: baris.length ? [['', 'Total (jumlah campur satuan)', angka(tm), angka(tk), '']] : undefined,
     headStyles: { fillColor: [13, 148, 136] },
     footStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
     columnStyles: { 0: { cellWidth: 12 } },
