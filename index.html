@@ -57,6 +57,12 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:99px;z-index:20;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.tampil{opacity:1}#toast.err{background:var(--bhy)}
 .cetak-kop{display:none}
+.item-trx{display:grid;grid-template-columns:1fr 120px auto;gap:8px;margin-bottom:8px}
+.item-trx select,.item-trx input{margin:0}
+@media(max-width:800px){
+  .item-trx{grid-template-columns:1fr auto}
+  .item-trx select{grid-column:1/-1}
+}
 @media(max-width:800px){
   .menu{top:auto;width:100%;flex-direction:row;padding:6px;border-right:0;border-top:1px solid var(--g);justify-content:space-around}
   .menu .merk{display:none}
@@ -99,7 +105,7 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 
 <script>
 // ganti dengan URL Web App dari Apps Script (yang berakhiran /exec)
-const API_URL = 'https://script.google.com/macros/s/AKfycbwoFE2WwQZK8PHk-To9NYzXyqnwzBY3aZg1tHkzlQQtyY5N5RB8UIWkLZ0ZHLTn1mJ9/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbw4550Nwjrg4kQ15Pq13odrIvCYkrDLcfYQTFVQKOnV7t4IiIvdR5M732RCkKdKtWc81A/exec';
 
 let token = localStorage.getItem('gudang_token') || '';
 let D = { barang: [], kategori: [], satuan: [], transaksi: [], profil: {} };
@@ -213,6 +219,7 @@ function render() {
   $('#isi').innerHTML = { beranda, barang, transaksi, laporan, master, profil }[hal]();
   if (hal === 'beranda') gambar();
   if (hal === 'barang') isiDaftar();
+  if (hal === 'transaksi' && D.barang.length) tambahBaris();
 }
 
 function pindah(h) { hal = h; render(); scrollTo(0, 0); }
@@ -317,11 +324,10 @@ function transaksi() {
       <label>Jenis<select name="jenis"><option value="masuk">⬇️ Barang masuk</option><option value="keluar">⬆️ Barang keluar</option></select></label>
       <label>Tanggal<input name="tanggal" type="date" required value="${hariIni()}"></label>
     </div>
-    <label>Barang<select name="barangId" required>${D.barang.map(b => `<option value="${b.id}">${esc(b.nama)} (stok ${angka(b.stok)} ${esc(b.satuan)})</option>`).join('')}</select></label>
-    <div class="row2">
-      <label>Jumlah<input name="jumlah" type="number" min="0.01" step="any" required></label>
-      <label>Catatan<input name="catatan" placeholder="opsional"></label>
-    </div>
+    <div style="font-size:13px;color:var(--m);margin-bottom:6px">Barang</div>
+    <div id="itemTrx"></div>
+    <button type="button" class="btn abu kecil" onclick="tambahBaris()" style="margin-bottom:14px">+ Tambah barang</button>
+    <label>Catatan<input name="catatan" placeholder="opsional, berlaku untuk semua barang"></label>
     <button class="btn">Simpan transaksi</button>
   </form>
   <div class="box"><h3 style="margin-bottom:8px">Riwayat terakhir</h3>
@@ -331,10 +337,34 @@ function transaksi() {
       <td data-l="Jumlah">${angka(t.jumlah)} ${esc(t.satuan)}</td><td data-l="Catatan">${esc(t.catatan) || '-'}</td></tr>`).join('') + '</tbody></table>'}</div>`;
 }
 
+// satu baris = satu barang + jumlahnya
+function tambahBaris() {
+  if (!D.barang.length) return toast('Tambah barang dulu di menu Barang', true);
+  const div = document.createElement('div');
+  div.className = 'item-trx';
+  div.innerHTML = `<select class="ib">${D.barang.map(b => `<option value="${b.id}">${esc(b.nama)} (stok ${angka(b.stok)} ${esc(b.satuan)})</option>`).join('')}</select>
+    <input class="ij" type="number" min="0.01" step="any" placeholder="Jumlah" required>
+    <button type="button" class="btn merah kecil" onclick="hapusBaris(this)">✕</button>`;
+  $('#itemTrx').appendChild(div);
+}
+
+function hapusBaris(tombol) {
+  // sisakan minimal satu baris
+  if (document.querySelectorAll('.item-trx').length > 1) tombol.parentElement.remove();
+}
+
 function kirimTrx(e) {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
-  coba(async () => { await api('transaksi', f); await muat(); }, 'Transaksi tersimpan');
+  const item = [...document.querySelectorAll('.item-trx')].map(r => ({
+    barangId: r.querySelector('.ib').value,
+    jumlah: r.querySelector('.ij').value
+  }));
+  if (!item.length) return toast('Pilih minimal satu barang', true);
+  coba(async () => {
+    await api('transaksiBanyak', { jenis: f.jenis, tanggal: f.tanggal, catatan: f.catatan, item });
+    await muat();
+  }, item.length + ' barang tercatat');
 }
 
 // ---------- laporan ----------
