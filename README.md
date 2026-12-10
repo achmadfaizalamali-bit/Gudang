@@ -1,1 +1,1 @@
-# Gudang
+. Password awal adalah admin123
