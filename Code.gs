@@ -54,7 +54,10 @@ function baca(nama) {
   const h = v.shift();
   return v.map(r => {
     const o = {};
-    h.forEach((k, i) => (o[k] = r[i]));
+    h.forEach((k, i) => {
+      // kalau Sheets terlanjur mengubah teks jadi tanggal, kembalikan ke yyyy-MM-dd
+      o[k] = r[i] instanceof Date ? Utilities.formatDate(r[i], Session.getScriptTimeZone(), 'yyyy-MM-dd') : r[i];
+    });
     return o;
   });
 }
