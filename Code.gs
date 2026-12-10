@@ -182,6 +182,45 @@ function proses(d) {
       }
     },
 
+    // beberapa barang dalam satu transaksi: cek semuanya dulu, baru ditulis
+    transaksiBanyak: () => {
+      const kunci = LockService.getScriptLock();
+      kunci.waitLock(10000);
+      try {
+        const item = d.item || [];
+        if (!item.length) throw new Error('Pilih minimal satu barang');
+
+        // kalau barang yang sama dipilih dua kali, jumlahnya digabung
+        const total = {};
+        item.forEach(i => {
+          const jml = Number(i.jumlah);
+          if (!(jml > 0)) throw new Error('Jumlah harus lebih dari 0');
+          total[i.barangId] = (total[i.barangId] || 0) + jml;
+        });
+
+        const semua = baca('Barang');
+        const stokBaru = {};
+        for (const id in total) {
+          const b = semua.find(x => x.id === id);
+          if (!b) throw new Error('Ada barang yang tidak ditemukan');
+          const sisa = d.jenis === 'masuk' ? Number(b.stok) + total[id] : Number(b.stok) - total[id];
+          if (sisa < 0) throw new Error('Stok ' + b.nama + ' tidak cukup, sisa ' + b.stok);
+          stokBaru[id] = sisa;
+        }
+
+        let n = 0;
+        for (const id in total) {
+          const b = semua.find(x => x.id === id);
+          tambah('Transaksi', { id: 'T' + Date.now() + '-' + n, tanggal: d.tanggal, barangId: id, namaBarang: b.nama, jenis: d.jenis, jumlah: total[id], satuan: b.satuan, catatan: d.catatan || '' });
+          ubah('Barang', id, { stok: stokBaru[id] });
+          n++;
+        }
+        return { ok: true, jumlah: n };
+      } finally {
+        kunci.releaseLock();
+      }
+    },
+
     simpanProfil: () => {
       simpan('nama', d.nama || '');
       simpan('alamat', d.alamat || '');
