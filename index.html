@@ -399,6 +399,27 @@ function dataLaporan() {
 const namaPeriode = () => (L.p === 'kustom' ? 'rentang tanggal' : L.p);
 const teksSisa = r => (r.sisa === null ? '-' : angka(r.sisa) + ' ' + r.satuan);
 
+// transaksi dalam rentang laporan, dikelompokkan per tanggal (urut dari yang paling awal)
+function rincianLaporan() {
+  const [a, b] = rentang(L.p, L.v);
+  const per = {};
+  D.transaksi.filter(t => t.tanggal >= a && t.tanggal <= b).forEach(t => (per[t.tanggal] = per[t.tanggal] || []).push(t));
+  return Object.keys(per).sort().map(tgl => ({ tgl, rows: per[tgl] }));
+}
+
+const namaHari = tgl => new Date(tgl + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const jumlahJenis = (t, jenis) => (t.jenis === jenis ? angka(t.jumlah) + ' ' + t.satuan : '-');
+
+function rincianHtml() {
+  const rinci = rincianLaporan();
+  if (!rinci.length) return '<p style="color:var(--m)">Tidak ada transaksi pada periode ini.</p>';
+  return '<h3 style="margin:20px 0 0">Rincian per tanggal</h3>' + rinci.map(h => `
+    <h4 style="margin:14px 0 6px;color:var(--p2)">${namaHari(h.tgl)}</h4>
+    <table class="resp"><thead><tr><th>Barang</th><th>Masuk</th><th>Keluar</th><th>Catatan</th></tr></thead><tbody>
+    ${h.rows.map(t => `<tr><td data-l="Barang">${esc(t.namaBarang)}</td><td data-l="Masuk">${jumlahJenis(t, 'masuk')}</td><td data-l="Keluar">${jumlahJenis(t, 'keluar')}</td><td data-l="Catatan">${esc(t.catatan) || '-'}</td></tr>`).join('')}
+    </tbody></table>`).join('');
+}
+
 function gantiPeriode(p) {
   L.p = p;
   const s = hariIni();
@@ -425,12 +446,21 @@ function laporan() {
     ${!baris.length ? '<p style="color:var(--m)">Belum ada barang.</p>' : `<table class="resp"><thead><tr><th>Barang</th><th>Masuk</th><th>Keluar</th><th>Sisa</th></tr></thead><tbody>` +
       baris.map(r => `<tr><td data-l="Barang">${esc(r.nama)}</td><td data-l="Masuk">${angka(r.masuk)} ${esc(r.satuan)}</td><td data-l="Keluar">${angka(r.keluar)} ${esc(r.satuan)}</td><td data-l="Sisa"><b>${teksSisa(r)}</b></td></tr>`).join('') +
       `</tbody></table><p><b>${baris.length}</b> jenis barang &middot; total masuk <b>${angka(tm)}</b> &middot; total keluar <b>${angka(tk)}</b><br><small style="color:var(--m)">Sisa = stok pada akhir periode.</small></p>`}
+    ${rincianHtml()}
   </div>`;
 }
 
 function unduhCsv() {
   const { a, b, baris } = dataLaporan();
-  const csv = ['Barang,Satuan,Masuk,Keluar,Sisa', ...baris.map(r => `"${r.nama}",${r.satuan},${r.masuk},${r.keluar},${r.sisa === null ? '' : r.sisa}`)].join('\n');
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const rinci = rincianLaporan().flatMap(h => h.rows.map(t => [h.tgl, q(t.namaBarang), t.jenis, t.jumlah, t.satuan, q(t.catatan)].join(',')));
+  const csv = [
+    'Barang,Satuan,Masuk,Keluar,Sisa',
+    ...baris.map(r => `${q(r.nama)},${r.satuan},${r.masuk},${r.keluar},${r.sisa === null ? '' : r.sisa}`),
+    '',
+    'Tanggal,Barang,Jenis,Jumlah,Satuan,Catatan',
+    ...rinci
+  ].join('\n');
   const l = document.createElement('a');
   l.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   l.download = `laporan-${L.p}-${a}_${b}.csv`;
@@ -492,7 +522,31 @@ async function unduhPdf() {
     styles: { fontSize: 10 }
   });
 
-  doc.setFontSize(8).setTextColor(130);
+  // rincian per tanggal: satu tabel kecil untuk tiap hari yang ada transaksinya
+  const rinci = rincianLaporan();
+  const tinggi = doc.internal.pageSize.getHeight();
+  let y = doc.lastAutoTable.finalY + 12;
+  if (rinci.length) {
+    if (y > tinggi - 40) { doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(15, 23, 42);
+    doc.text('Rincian per tanggal', 14, y);
+    y += 4;
+    rinci.forEach(h => {
+      if (y > tinggi - 45) { doc.addPage(); y = 20; }
+      doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(13, 148, 136);
+      doc.text(namaHari(h.tgl), 14, y + 5);
+      doc.autoTable({
+        startY: y + 8,
+        head: [['Barang', 'Masuk', 'Keluar', 'Catatan']],
+        body: h.rows.map(t => [t.namaBarang, jumlahJenis(t, 'masuk'), jumlahJenis(t, 'keluar'), t.catatan || '-']),
+        headStyles: { fillColor: [100, 116, 139] },
+        styles: { fontSize: 9 }
+      });
+      y = doc.lastAutoTable.finalY + 8;
+    });
+  }
+
+  doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(130);
   doc.text('Dicetak pada ' + new Date().toLocaleString('id-ID'), 14, doc.internal.pageSize.getHeight() - 10);
   doc.save(`laporan-${L.p}-${a}${a === b ? '' : '_' + b}.pdf`);
 }
