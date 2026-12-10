@@ -305,7 +305,7 @@ function formBarang(id) {
       <label>Kategori<select name="kategori">${opsi(D.kategori, b.kategori)}</select></label>
       <label>Satuan<select name="satuan">${opsi(D.satuan, b.satuan)}</select></label>
     </div>
-    ${id ? '' : '<label>Stok awal<input name="stok" type="number" min="0" step="any" value="0"></label>'}
+    
     <label>Ingatkan jika stok &le;<input name="minimum" type="number" min="0" step="any" value="${b.minimum ?? 5}"></label>`,
     async f => { await api('simpanBarang', { barang: { ...f, id } }); await muat(); }, 'Barang disimpan');
 }
